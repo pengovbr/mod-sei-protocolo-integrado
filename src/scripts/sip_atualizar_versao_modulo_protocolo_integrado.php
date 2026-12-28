@@ -167,16 +167,52 @@ try {
     public function versao_3_0_4() {
       $numIdSistemaSei = ScriptSip::obterIdSistema('SEI');
       $numIdPerfilSeiInformatica = ScriptSip::obterIdPerfil($numIdSistemaSei, 'Informática');
-      $objRecursoConfigurarParametrosDTO = ScriptSip::adicionarRecursoPerfil($numIdSistemaSei, $numIdPerfilSeiInformatica, 'protocolo_integrado_configurar_parametros');
-      $objRecursoMonitoramentoDTO = ScriptSip::adicionarRecursoPerfil($numIdSistemaSei, $numIdPerfilSeiInformatica, 'md_pi_monitoramento');
-      // item_menu
+      ScriptSip::adicionarRecursoPerfil($numIdSistemaSei, $numIdPerfilSeiInformatica, 'md_pi_monitoramento');
+
       $numIdMenuSei = ScriptSip::obterIdMenu($numIdSistemaSei, 'Principal');
       $numIdItemMenuSeiAdministracao = ScriptSip::obterIdItemMenu($numIdSistemaSei, $numIdMenuSei, 'Administração');
-      $numIdItemMenu = ScriptSip::obterIdItemMenu($numIdSistemaSei, $numIdMenuSei, 'Configuração das Mensagens', $numIdItemMenuSeiAdministracao);
-      ScriptSip::removerItemMenu($numIdSistemaSei, $numIdMenuSei, $numIdItemMenu);
-      
-      $numIdItemMenu = ScriptSip::obterIdItemMenu($numIdSistemaSei, $numIdMenuSei, 'Monitoramento', $numIdItemMenuSeiAdministracao);
-      ScriptSip::removerItemMenu($numIdSistemaSei, $numIdMenuSei, $numIdItemMenu);
+
+      // Duplicatas criadas na 1.1.2, filhas diretas de Administração.
+      // Se já não existirem, a atualização segue. O menu sob Protocolo Integrado permanece.
+      $this->removerItensMenuDuplicados($numIdSistemaSei, $numIdMenuSei, $numIdItemMenuSeiAdministracao, array(
+        'md_pi_mensagens_listar',
+        'protocolo_integrado_mensagens_listar',
+      ));
+      $this->removerItensMenuDuplicados($numIdSistemaSei, $numIdMenuSei, $numIdItemMenuSeiAdministracao, array(
+        'md_pi_monitoramento',
+        'protocolo_integrado_monitoramento',
+      ));
+    }
+
+    private function removerItensMenuDuplicados($numIdSistema, $numIdMenu, $numIdItemMenuPai, $arrNomesRecurso) {
+      $objRecursoDTO = new RecursoDTO();
+      $objRecursoDTO->retNumIdRecurso();
+      $objRecursoDTO->setNumIdSistema($numIdSistema);
+      $objRecursoDTO->setStrNome($arrNomesRecurso, InfraDTO::$OPER_IN);
+
+      $objRecursoRN = new RecursoRN();
+      $arrObjRecursoDTO = $objRecursoRN->listar($objRecursoDTO);
+      if (count($arrObjRecursoDTO) == 0) {
+        return;
+      }
+
+      $arrIdRecurso = array();
+      foreach ($arrObjRecursoDTO as $objRecursoItemDTO) {
+        $arrIdRecurso[] = $objRecursoItemDTO->getNumIdRecurso();
+      }
+
+      $objItemMenuDTO = new ItemMenuDTO();
+      $objItemMenuDTO->retNumIdItemMenu();
+      $objItemMenuDTO->setNumIdSistema($numIdSistema);
+      $objItemMenuDTO->setNumIdMenu($numIdMenu);
+      $objItemMenuDTO->setNumIdItemMenuPai($numIdItemMenuPai);
+      $objItemMenuDTO->setNumIdRecurso($arrIdRecurso, InfraDTO::$OPER_IN);
+
+      $objItemMenuRN = new ItemMenuRN();
+      $arrObjItemMenuDTO = $objItemMenuRN->listar($objItemMenuDTO);
+      foreach ($arrObjItemMenuDTO as $objItemMenuItemDTO) {
+        ScriptSip::removerItemMenu($numIdSistema, $numIdMenu, $objItemMenuItemDTO->getNumIdItemMenu());
+      }
     }
 
     public function versao_sem_alteracao_banco() {
